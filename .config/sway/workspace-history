@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Keep Sway workspace focus history and focus the last occupied workspace."""
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+RUNTIME_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+STATE_FILE = RUNTIME_DIR / "sway-workspace-history.json"
+STATE_LOCK_FILE = RUNTIME_DIR / "sway-workspace-history-state.lock"
+DAEMON_LOCK_FILE = RUNTIME_DIR / "sway-workspace-history-daemon.lock"
+
+
+def swaymsg(*arguments):
+    result = subprocess.run(
+        ("swaymsg", "--raw", *arguments),
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE,
+    )
+    return json.loads(result.stdout)
+
+
+def read_history():
+    try:
+        value = json.loads(STATE_FILE.read_text())
+        return value if isinstance(value, list) else []
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+
+
+def write_history(history):
+    temporary = STATE_FILE.with_suffix(".tmp")
+    temporary.write_text(json.dumps(history))
+    temporary.replace(STATE_FILE)
+
+
+def remember(name):
+    with STATE_LOCK_FILE.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        history = read_history()
+        write_history([name, *(item for item in history if item != name)])
+
+
+def occupied_workspaces(node):
+    occupied = set()
+    if node.get("type") == "workspace" and (
+        node.get("nodes") or node.get("floating_nodes")
+    ):
+        occupied.add(node["name"])
+    for child in (*node.get("nodes", []), *node.get("floating_nodes", [])):
+        occupied.update(occupied_workspaces(child))
+    return occupied
+
+
+def daemon():
+    lock = DAEMON_LOCK_FILE.open("w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return
+
+    focused = next(
+        (workspace["name"] for workspace in swaymsg("--type", "get_workspaces")
+         if workspace["focused"]),
+        None,
+    )
+    if focused:
+        remember(focused)
+
+    subscriber = subprocess.Popen(
+        ("swaymsg", "--monitor", "--raw", "--type", "subscribe", '["workspace"]'),
+        text=True,
+        stdout=subprocess.PIPE,
+    )
+    assert subscriber.stdout is not None
+    for line in subscriber.stdout:
+        event = json.loads(line)
+        if event.get("change") == "focus" and event.get("current"):
+            remember(event["current"]["name"])
+
+
+def use_previous(move):
+    with STATE_LOCK_FILE.open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        tree = swaymsg("--type", "get_tree")
+        occupied = occupied_workspaces(tree)
+        current = next(
+            (workspace["name"]
+             for workspace in swaymsg("--type", "get_workspaces")
+             if workspace["focused"]),
+            None,
+        )
+        history = read_history()
+        previous = next(
+            (name for name in history if name != current and name in occupied),
+            None,
+        )
+        if previous is None:
+            return
+
+        # Update before IPC so repeated rapid invocations still toggle correctly.
+        remainder = (name for name in history if name not in (current, previous))
+        write_history([previous, current, *remainder])
+        destination = f"workspace {json.dumps(previous)}"
+        command = f"move container to {destination}; {destination}" if move else destination
+        subprocess.run(("swaymsg", "--quiet", "--", command), check=True)
+
+
+COMMANDS = {"daemon", "focus-previous", "move-to-previous"}
+if len(sys.argv) != 2 or sys.argv[1] not in COMMANDS:
+    sys.exit(f"usage: {sys.argv[0]} daemon|focus-previous|move-to-previous")
+
+if sys.argv[1] == "daemon":
+    daemon()
+else:
+    use_previous(move=sys.argv[1] == "move-to-previous")

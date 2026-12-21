@@ -1,0 +1,28 @@
+#!/bin/sh
+
+case ${1-} in
+    focus)
+        action=workspace
+        ;;
+    move)
+        action='move container to workspace'
+        ;;
+    *)
+        echo "usage: $0 focus|move" >&2
+        exit 2
+        ;;
+esac
+
+# Pick a number beyond every currently existing numeric workspace.
+next_workspace=$(
+    swaymsg --raw --type get_workspaces |
+        jq --exit-status '[.[].num | select(. >= 0)] | (max // 0) + 1'
+) || exit 1
+
+if [ "$1" = move ]; then
+    # One IPC request preserves command ordering between the move and focus.
+    exec swaymsg --quiet -- \
+        "$action number $next_workspace; workspace number $next_workspace"
+else
+    exec swaymsg --quiet -- "$action number $next_workspace"
+fi

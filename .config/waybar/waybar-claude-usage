@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""Show Claude and Codex subscription limits in the existing Waybar module."""
+import datetime as dt
+import fcntl
+import json
+import math
+import os
+import subprocess
+import threading
+import urllib.request
+
+HOME = os.path.expanduser("~")
+CREDS = f"{HOME}/.claude/.credentials.json"
+STATE_DIR = f"{HOME}/.local/state/claude-burn"
+CLAUDE_CACHE = f"{STATE_DIR}/last.json"
+CODEX_CACHE = f"{STATE_DIR}/codex.json"
+LOCK = f"{STATE_DIR}/lock"
+LOG = f"{STATE_DIR}/requests.log"
+
+# The usage endpoint rate-limits hard (429s at ~1 request/min), and waybar runs
+# one copy of this module per monitor, so every copy shares one cached result.
+REFRESH = dt.timedelta(minutes=5)
+BACKOFF = {429: dt.timedelta(minutes=15), 401: dt.timedelta(minutes=5),
+           None: dt.timedelta(minutes=2)}  # by HTTP status; None = anything else
+# Weekly % one full 5h session uses. The API doesn't report it; measured from
+# Claude Code transcripts (Pro, Nov 2026): 5 limit hits vs. this week's 84%.
+SESSION_SHARE = 13.9
+BURN_RATIO = 0.8  # burn when weekly left >= this share of what can still be used
+SESSION = dt.timedelta(hours=5)
+WEEK = dt.timedelta(days=7)
+ICON = "<span font_family='monospace'>✻</span>"
+
+
+def load_json(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def parse(t):
+    return dt.datetime.fromisoformat(t) if t else None
+
+
+def fetch_claude(token):
+    req = urllib.request.Request(
+        "https://api.anthropic.com/api/oauth/usage",
+        headers={"Authorization": f"Bearer {token}", "anthropic-beta": "oauth-2025-04-20"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        u = json.load(r)
+    five, week = u.get("five_hour"), u.get("seven_day")
+    if five is None and week is None:
+        return None
+    five, week = five or {}, week or {}
+    return {"u5": five.get("utilization") or 0.0, "r5": five.get("resets_at"),
+            "uw": week.get("utilization") or 0.0, "rw": week.get("resets_at")}
+
+
+def fetch_codex():
+    # Use the CLI's configured ChatGPT login and let it handle token refresh.
+    with subprocess.Popen(
+        ["codex", "app-server"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL, text=True,
+    ) as app:
+        def send(method, request_id=None, params=None):
+            request = {"method": method}
+            if params is not None:
+                request["params"] = params
+            if request_id is not None:
+                request["id"] = request_id
+            app.stdin.write(json.dumps(request) + "\n")
+            app.stdin.flush()
+            if request_id is None:
+                return
+            for line in app.stdout:
+                reply = json.loads(line)
+                if reply.get("id") == request_id:
+                    if "error" in reply:
+                        raise RuntimeError("Codex usage request failed")
+                    return reply["result"]
+            raise RuntimeError("Codex app-server stopped or timed out")
+
+        timeout = threading.Timer(20, app.kill)
+        timeout.start()
+        try:
+            send("initialize", 0, {"clientInfo": {"name": "waybar-usage", "version": "1"}})
+            send("initialized")
+            account = send("account/read", 1, {}).get("account") or {}
+            if account.get("type") != "chatgpt" or not paid_codex(account.get("planType")):
+                return None
+            result = send("account/rateLimits/read", 2, {})
+        finally:
+            timeout.cancel()
+            app.terminate()
+    limits = (result.get("rateLimitsByLimitId") or {}).get("codex") or result["rateLimits"]
+    if limits.get("planType") and not paid_codex(limits["planType"]):
+        return None
+
+    windows = {w["windowDurationMins"]: w for key in ("primary", "secondary")
+               if (w := limits.get(key))}
+    five, week = windows.get(300), windows.get(10080)
+    if not five and not week:
+        return None
+    sample = {}
+    for key, info in (("5", five), ("w", week)):
+        if info:
+            reset = info.get("resetsAt")
+            sample["u" + key] = info["usedPercent"]
+            sample["r" + key] = (dt.datetime.fromtimestamp(reset, dt.timezone.utc).isoformat()
+                                 if reset is not None else None)
+    return sample
+
+
+def paid_codex(plan):
+    return bool(plan) and plan.lower() not in {"free", "guest", "unknown"}
+
+
+
+def log(now, msg):
+    """One line per real API request, to check how often we call it."""
+    if os.path.exists(LOG) and os.path.getsize(LOG) > 100_000:
+        os.replace(LOG, LOG + ".1")
+    with open(LOG, "a") as f:
+        f.write(f"{now.astimezone():%F %T} {msg}\n")
+
+
+def get_usage(now, cache, fetch, log_prefix):
+    """Keep independent caches and retry schedules for the two providers."""
+    last = load_json(cache, {})
+    deadline = parse(last.get("next"))
+    if deadline and now < deadline:
+        return last, last.get("err")
+    code = None
+    try:
+        last, err = fetch() or {}, None
+    except Exception as e:
+        code = getattr(e, "code", None)
+        err = ("token expired, open Claude Code to refresh"
+               if code == 401 and not log_prefix else str(e) or type(e).__name__)
+    log(now, log_prefix + (err or "ok"))
+    wait = BACKOFF.get(code, BACKOFF[None]) if err else REFRESH
+    last.update(next=(now + wait).isoformat(), err=err)
+    temp = cache + ".tmp"
+    with open(temp, "w") as f:
+        json.dump(last, f)
+    os.replace(temp, cache)
+    return last, err
+
+
+def fmt(t, now):
+    return f"{t.astimezone():%a %H:%M} (in {(t - now).total_seconds() / 3600:.1f}h)"
+
+
+def window(used, reset, length, now):
+    """(used %, reset time, running). No reset time, or a passed one (stale
+    cache), means the window is fresh: it starts with your next message."""
+    r = parse(reset)
+    return (used, r, True) if r and r > now else (0.0, now + length, False)
+
+
+def dim(label):
+    return f"<span alpha='70%'>{label}</span>"
+
+
+def render(s, err, now, icon, session_share=None):
+    u5, r5, started = window(s.get("u5", 0), s.get("r5"), SESSION, now)
+    uw, rw, week_started = window(s.get("uw", 0), s.get("rw"), WEEK, now)
+    tip = []
+    if week_started and uw >= 100:
+        minutes = math.ceil((rw - now).total_seconds() / 60)
+        days, minutes = divmod(minutes, 24 * 60)
+        hours, minutes = divmod(minutes, 60)
+        countdown = (f"{days}d {hours}h" if days else
+                     f"{hours}h {minutes}m" if hours else f"{minutes}m")
+        text = f"{icon} {countdown}"
+        tip.append(f"Weekly limit resets {fmt(rw, now)}")
+        if err:
+            tip.append(f"⚠ showing cached numbers: {err}")
+        return text, "\n".join(tip)
+
+    parts = [icon]
+    if "u5" in s:
+        parts.append(f"{dim('5h')} {100 - u5:.0f}/{100 * ((r5 - now) / SESSION):.0f}%")
+        tip.append(f"5h resets {fmt(r5, now)}" if started else "5h not started")
+    if "uw" in s:
+        left_pct = 100 - uw
+        pace_pct = 100 * ((rw - now) / WEEK)
+        if session_share is None:
+            parts.append(f"{dim('wk')} {left_pct:.0f}/{pace_pct:.0f}%")
+        else:
+            parts.append(f"{dim('wk')} {left_pct / session_share:.1f}/{pace_pct / session_share:.1f}")
+        tip.append(f"Week resets {fmt(rw, now)}" if week_started else "Week not started")
+    text = "  ".join(parts)
+    if err:
+        text += "?"
+        tip.append(f"⚠ showing cached numbers: {err}")
+    if session_share is not None and 0 < uw < 100:
+        # Remaining capacity in this session plus back-to-back sessions after it.
+        cap = (min((100 - u5) / 100, (rw - now) / SESSION)
+               + max(rw - r5, dt.timedelta(0)) / SESSION)
+        if (100 - uw) / session_share >= BURN_RATIO * cap:
+            text = f"<span weight='bold' foreground='#ff5555'>!! {text} !!</span>"
+    return text, "\n".join(tip)
+
+
+def main():
+    os.makedirs(STATE_DIR, exist_ok=True)
+    modules = []
+    with open(LOCK, "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        now = dt.datetime.now(dt.timezone.utc)
+        oauth = load_json(CREDS, {}).get("claudeAiOauth") or {}
+        token = oauth.get("accessToken")
+        plan = oauth.get("subscriptionType")
+        if token and plan in {"pro", "max", "team", "enterprise"}:
+            sample, err = get_usage(now, CLAUDE_CACHE, lambda: fetch_claude(token), "")
+            if "u5" in sample:
+                modules.append(("Claude", render(sample, err, now, ICON, SESSION_SHARE)))
+            elif err:
+                modules.append(("Claude", (ICON + "?", err)))
+        codex, err = get_usage(now, CODEX_CACHE, fetch_codex, "Codex: ")
+        if "u5" in codex or "uw" in codex:
+            modules.append(("Codex", render(codex, err, now, "Codex")))
+    print(json.dumps({
+        "text": "  │  ".join(text for _, (text, _) in modules),
+        "tooltip": "\n\n".join(f"{name}\n{tip}" for name, (_, tip) in modules),
+    }, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

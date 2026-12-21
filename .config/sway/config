@@ -55,7 +55,7 @@ set $mod Mod4
 default_border pixel 1
 # change keyboard layout
 # gaps
-gaps inner 6
+gaps inner 12
 smart_gaps on
 smart_borders on
 #gaps outer 9
@@ -96,6 +96,12 @@ bindsym $mod+Down focus down
 bindsym $mod+Up focus up
 bindsym $mod+Right focus right
 
+bindsym $mod+n focus prev
+bindsym $mod+t exec /home/ym/dotfiles/.config/sway/workspace-history focus-previous
+bindsym $mod+Shift+t exec /home/ym/dotfiles/.config/sway/workspace-history move-to-previous
+bindsym $mod+s exec /home/ym/dotfiles/.config/sway/move-to-new-workspace focus
+bindsym $mod+Shift+s exec /home/ym/dotfiles/.config/sway/move-to-new-workspace move
+
 # move focused window
 bindsym $mod+Shift+$left move left
 bindsym $mod+Shift+$down move down
@@ -113,7 +119,7 @@ bindsym $mod+m fullscreen toggle
 
 # change container layout (stacked, tabbed, toggle split)
 #bindsym $mod+s layout stacking
-bindsym F2 layout toggle all
+bindsym $mod+Shift+f floating toggle
 #bindsym $mod+e layout toggle split
 
 # change focus between tiling / floating windows
@@ -155,21 +161,21 @@ bindsym $mod+9 workspace $ws9
 bindsym $mod+0 workspace $ws10
 
 # move focused container to workspace
-bindsym $mod+Shift+1 move container to workspace $ws1
-bindsym $mod+Shift+2 move container to workspace $ws2
-bindsym $mod+Shift+3 move container to workspace $ws3
-bindsym $mod+Shift+4 move container to workspace $ws4
-bindsym $mod+Shift+5 move container to workspace $ws5
-bindsym $mod+Shift+6 move container to workspace $ws6
-bindsym $mod+Shift+7 move container to workspace $ws7
-bindsym $mod+Shift+8 move container to workspace $ws8
-bindsym $mod+Shift+9 move container to workspace $ws9
-bindsym $mod+Shift+0 move container to workspace $ws10
+bindsym $mod+Shift+1 mark --add prev_container; move container to workspace $ws1; workspace $ws1; [con_mark="prev_container"] focus; unmark prev_container
+bindsym $mod+Shift+2 mark --add prev_container; move container to workspace $ws2; workspace $ws2; [con_mark="prev_container"] focus; unmark prev_container
+bindsym $mod+Shift+3 mark --add prev_container; move container to workspace $ws3; workspace $ws3; [con_mark="prev_container"] focus; unmark prev_container
+bindsym $mod+Shift+4 mark --add prev_container; move container to workspace $ws4; workspace $ws4; [con_mark="prev_container"] focus; unmark prev_container
+bindsym $mod+Shift+5 mark --add prev_container; move container to workspace $ws5; workspace $ws5; [con_mark="prev_container"] focus; unmark prev_container
+bindsym $mod+Shift+6 mark --add prev_container; move container to workspace $ws6; workspace $ws6; [con_mark="prev_container"] focus; unmark prev_container
+bindsym $mod+Shift+7 mark --add prev_container; move container to workspace $ws7; workspace $ws7; [con_mark="prev_container"] focus; unmark prev_container
+bindsym $mod+Shift+8 mark --add prev_container; move container to workspace $ws8; workspace $ws8; [con_mark="prev_container"] focus; unmark prev_container
+bindsym $mod+Shift+9 mark --add prev_container; move container to workspace $ws9; workspace $ws9; [con_mark="prev_container"] focus; unmark prev_container
+bindsym $mod+Shift+0 mark --add prev_container; move container to workspace $ws10; workspace $ws10; [con_mark="prev_container"] focus; unmark prev_container
 
 # reload the configuration file
 bindsym $mod+Shift+c reload
-bindsym $mod+t exec "PIPEWIRE_LATENCY='128/48000' lingot"
-bindsym $mod+Shift+t exec "PIPEWIRE_LATENCY='128/48000' guitarix"
+#bindsym $mod+l exec "PIPEWIRE_LATENCY='128/48000' lingot"
+#bindsym $mod+Shift+t exec "PIPEWIRE_LATENCY='128/48000' guitarix"
 
 bindsym $mod+e exec bemenu-run
 bindsym $mod+f exec docmenu
@@ -182,4 +188,3 @@ include inputs
 include outputs
 include mediactl
 include bar
-

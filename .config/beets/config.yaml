@@ -1,10 +1,11 @@
-plugins: fetchart embedart lyrics convert the acousticbrainz edit lastgenre #follow #replaigain
+pluginpath: [~/.config/beets/plugins]   # local plugins (artcap.py)
+plugins: fetchart embedart artcap convert the edit lastgenre musicbrainz lyrics # follow replaigain acousticbrainz
 
-# follow:
-#   email: yoavm448@gmail.com
-#   password: aoeusnth
-#   userid: 1911olvjt6uygklecyk5kq0a0fknon
-#   auto: yes
+follow:
+  email: yoavm448@gmail.com
+  password: aoeusnth
+  userid: 1911olvjt6uygklecyk5kq0a0fknon
+  auto: yes
 
 replaygain:
   overwrite: no
@@ -14,7 +15,7 @@ convert:
   max_bitrate: 320
 lyrics:
   auto: yes
-  sources: lyricwiki musicmatch genius
+  sources: '*'
 
 group_albums: yes
 paths:
@@ -40,3 +41,29 @@ import:
     incremental: yes
     # timid: no
     log: ~/.config/beets/beet.log
+
+# --------------- Cover art size cap ---------------
+# Never embed huge covers again (150 MB 600-dpi scans / 7000px PNGs made
+# Auxio OOM). Target: JPEG, <=1200px long side, <=200 KB.
+
+fetchart:
+    # default sources (filesystem first, then coverart, itunes, amazon, ...)
+    maxwidth: 1200          # downscale anything wider
+    max_filesize: 204800    # 200 KB; quality is stepped down until it fits
+    quality: 88             # starting JPEG quality
+    cover_format: JPEG      # PNG/WebP/... -> JPEG
+
+embedart:
+    auto: yes
+    maxwidth: 1200          # resize again when embedding (keeps format, no size cap;
+                            # artcap below enforces JPEG + 200 KB)
+    quality: 88             # used by `beet embedart`; auto-embed ignores it in 2.14
+    ifempty: no             # fetched (small) art replaces whatever art was embedded
+    remove_art_file: no     # keep the (now small) cover.jpg next to the tracks
+
+artcap:                     # ~/.config/beets/plugins/artcap.py
+    maxwidth: 1200
+    max_filesize: 204800
+    quality: 88
+    min_quality: 60         # below this it shrinks pixels instead of quality
+    on_import: yes          # also shrink art already embedded in imported files

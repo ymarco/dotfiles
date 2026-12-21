@@ -56,10 +56,10 @@ keys.globals = gears.table.join(
                       lain.util.tag_view_nonempty(1)
                       c:move_to_tag(awful.screen.focused().selected_tag)
                   end,
-		          { description = "go to privieus", group = "tag" }),
+		          { description = "go to previous", group = "tag" }),
 		awful.key({ keys.mod, }, "t",
                   function()  lain.util.tag_view_nonempty(1) end,
-		          { description = "go to privieus", group = "tag" }),
+		          { description = "go to previous", group = "tag" }),
 		awful.key({ keys.mod, }, "s",
                   function()  
 				          local screen = awful.screen.focused()

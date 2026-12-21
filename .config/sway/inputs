@@ -3,6 +3,7 @@ input type:keyboard {
     xkb_layout "us,us,il,il"
     Xkb_variant "dvorak,,,"
     xkb_options "caps:escape,compose:ralt"
+    # xkb_numlock enabled
 }
 bindsym $mod+Space exec "swaymsg input '*' xkb_switch_layout next; swaymsg input '*' xkb_switch_layout next"
 bindsym $mod+Ctrl+Space exec "swaymsg input '*' xkb_switch_layout next"
@@ -12,3 +13,13 @@ input type:touchpad {
     tap enabled
 }
 
+input "7119:2208:HID_1bcf:08a0_Mouse" {
+    pointer_accel -0.3
+    # accel_profile flat
+}
+
+# TODO make this only apply to knob on laptop
+# input type:pointer {
+#     pointer_accel 0.3
+#     accel_profile flat
+# }

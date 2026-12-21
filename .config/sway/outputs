@@ -1,21 +1,31 @@
 # -*- mode: conf-space -*-
 # With scaling
-#output eDP-1 pos 0 0 scale 1.3
+#output "BOE 0x07BB Unknown" pos 0 0 scale 1.3
 #output HDMI-A-1 pos 1477 0
 # Without
-output eDP-1 pos 0 0
-output HDMI-A-1 pos 1920 0
+set $left "BOE 0x07BB Unknown"
+set $middle "Dell Inc. DELL P2317H 9KFDW76D1M8I"
+set $right "Samsung Electric Company S24F350 H4ZK700025"
+output $left pos 0 0
+output $middle pos 1920 0
+output $right pos 3840 0
+output "Samsung Electric Company SyncMaster H1AK500000" res 1920x1080
+output "LG Electronics LG TV 0x01010101" res 1920x1080
+output "HP Inc. HP Z43 CN40140KVZ" scale 2.7
+output "HP Inc. HP Z43 CN493408XS" res 1920x1080
+output "XXX Beyond TV 0x00010000" res 1920x1080
 
-workspace $ws1 output eDP-1
-workspace $ws2 output eDP-1
-workspace $ws3 output eDP-1
-workspace $ws4 output eDP-1
-workspace $ws5 output HDMI-A-1
-workspace $ws6 output HDMI-A-1
-workspace $ws7 output HDMI-A-1
-workspace $ws8 output HDMI-A-1
+
+workspace $ws1 output $middle
+workspace $ws2 output $middle
+workspace $ws3 output $middle
+workspace $ws4 output $middle
+workspace $ws5 output $right
+workspace $ws6 output $right
+workspace $ws7 output $right
+workspace $ws8 output $right
 
 output * background ~/dotfiles/.wallpapers/blackhole-lines-spacegrey.png fill
 
-bindsym $mod+r       exec 'swaymsg "output DP-7  transform 90 clockwise"     || swaymsg "output HDMI-A-1 transform 90 clockwise"     || swaymsg "output eDP-1 transform 90 clockwise"'
-bindsym $mod+Shift+r exec 'swaymsg "output DP-7  transform 90 anticlockwise" || swaymsg "output HDMI-A-1 transform 90 anticlockwise" || swaymsg "output eDP-1 transform 90 anticlockwise"'
+bindsym $mod+r output "Samsung Electric Company S24F350 H4ZK700025" transform 90 clockwise
+bindsym Shift+$mod+r output "Samsung Electric Company S24F350 H4ZK700025" transform 90 anticlockwise

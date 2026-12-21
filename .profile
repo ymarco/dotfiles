@@ -3,6 +3,7 @@
 export HISTCONTROL=ignoredups
 export HISTSIZE=HISTFILESIZE=1000
 export HISTIGNORE='c:clear'
+export PATH="$HOME/.local/share/npm/bin/:$PATH"
 export PATH="$HOME/.scripts:$PATH"
 export PATH="$HOME/.scripts/rofi:$PATH"
 # export PATH="$HOME/.cargo/bin:$PATH"
@@ -70,4 +71,5 @@ export STARDICT_DATA_DIR="/home/ym/.local/share/dic";
 # use gnome theme in Qt
 export QT_QPA_PLATFORMTHEME='gnome'
 export MOZ_ENABLE_WAYLAND=1
+export CHROME_EXECUTABLE=brave
 export BEMENU_OPTS="-i -l 10 --fn sans 20"

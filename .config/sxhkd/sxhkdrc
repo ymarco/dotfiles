@@ -49,8 +49,6 @@ Print
 	maim -s -u | xclip -selection clipboard -t "image/png"
 ctrl + Print
 	scrrec -s
-mod4 + minus
-	mpdsongmenu
 ## Suspend
 XF86AudioMicMute
 	confirm "suspend?" && systemctl suspend
@@ -140,13 +138,17 @@ mod4 + {_,shift +} i
 	bspc node {-c,-k}
 ## Run dmenu
 mod4 + e
-	appmenu
+	bemenu-run
+mod4 + f
+	docmenu
+mod4 + minus
+  mpdsongmenu
 ## Launch apps
 mod4 + o; {b,e,t,r,f,l}
-	{$BROWSER,$EDITOR,$TERMINAL,$READER,$FILE,lyx}
+	{firefox,emacs,foot,$READER,$FILE,lyx}
 ## Open terminal
 mod4 + Return
-	~/programs/st/st
+	ghostty
 ## Edit dotfiles config
 mod4 + x
 	$TERMINAL -e edit-config

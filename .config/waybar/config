@@ -11,12 +11,13 @@
 		"clock",
 	],
 	"modules-right": [
+    "custom/claude",
 		"pulseaudio",
 		"memory",
-		"cpu",
+		// "cpu",
 		"backlight",
 		"battery",
-		"custom/mail",
+		// "custom/mail",
 		"sway/language",
 		"disk",
 		"tray"
@@ -78,6 +79,11 @@
 		"return-type": "json",
 		"interval": 300
 	},
+  "custom/claude": {
+      "exec": "~/.config/waybar/waybar-claude-usage",
+      "return-type": "json",
+      "interval": 120
+  },
 	"sway/language": {
 		"format": " {short} {variant}",
 		"on-click": "swaymsg 'input * xkb_switch_layout next'"

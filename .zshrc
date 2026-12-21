@@ -16,7 +16,7 @@ zstyle ':completion:*' menu select
 zstyle ':completion:*' original true
 zstyle ':completion:*' preserve-prefix '//[^/]##/'
 zstyle ':completion:*' select-prompt %SScrolling active: current at %p%s
-zstyle ':completion:*' substitute aoeualways
+zstyle ':completion:*' substitute always
 zstyle ':completion:*' use-compctl false
 #zstyle ':completion:*:descriptions' format '%U%B%d%b%u'
 zstyle ':completion:*:warnings' format '%BSorry, no matches for: %d%b'

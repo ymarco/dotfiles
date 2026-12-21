@@ -47,7 +47,7 @@ end
 -- {{{ Variable definitions
 -- Themes define colours, icons, font and wallpapers.
 local theme_name = "xresources"
-beautiful.init("/home/yoavm448/.config/awesome/themes/Guardieye/theme.lua")
+beautiful.init("~/.config/awesome/themes/Guardieye/theme.lua")
 --beautiful.init("/usr/share/awesome/themes/xresources/theme.lua")
 
 -- This is used later as the default terminal and editor to run.
