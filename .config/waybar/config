@@ -17,6 +17,7 @@
 		// "cpu",
 		"backlight",
 		"battery",
+		"custom/sleep",
 		// "custom/mail",
 		"sway/language",
 		"disk",
@@ -48,7 +49,11 @@
 	},
 	"memory": {
 		"interval": 10,
-		"format": "mem {}%"
+		"states": {
+			"critical": 85
+		},
+		"format": "",
+		"format-critical": "mem {}%"
 	},
 	"cpu": {
 		"interval": 5,
@@ -74,6 +79,12 @@
 			""
 		]
 	},
+	"custom/sleep": {
+		"exec": "~/.config/sway/idle status",
+		"return-type": "json",
+		"signal": 8,
+		"on-click": "~/.config/sway/idle toggle"
+	},
 	"custom/mail": {
 		"exec": "~/.config/waybar/mailcount",
 		"return-type": "json",
@@ -90,7 +101,13 @@
 	},
 	"disk": {
 		"interval": 30,
-		"format": " {percentage_used:2}%",
+		"states": {
+			"critical": 85
+		},
+		"format": "",
+		"format-critical": "disk {percentage_used}%",
+		// waybar only hides the module if the tooltip is empty too
+		"tooltip-format": "",
 		"path": "/"
 	},
 	"tray": {

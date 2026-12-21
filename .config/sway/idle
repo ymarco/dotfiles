@@ -1,0 +1,30 @@
+#!/bin/sh
+# usage: idle start|toggle|status
+
+# exists while the long suspend timeout is on
+long=$XDG_RUNTIME_DIR/sway-idle-long
+
+run() {
+    pkill -x swayidle
+    setsid -f swayidle -w \
+        timeout 600 'swaymsg "output * dpms off"' \
+        resume 'swaymsg "output * dpms on"' \
+        timeout "$1" 'systemctl suspend'
+}
+
+case $1 in
+    start) rm -f "$long"; run 1200 ;;
+    toggle)
+        if [ -e "$long" ]; then
+            rm "$long"; run 1200
+        else
+            touch "$long"; run 12000
+        fi
+        pkill -RTMIN+8 -x waybar ;; # "signal" of custom/sleep in waybar config
+    status)
+        if [ -e "$long" ]; then
+            echo '{"text": "", "tooltip": "Suspend after 3h 20m idle", "class": "long"}'
+        else
+            echo '{"text": "", "tooltip": "Suspend after 20m idle"}'
+        fi ;;
+esac

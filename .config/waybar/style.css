@@ -38,14 +38,22 @@ window#waybar {
 #pulseaudio {
 	color: #5699AF;
 }
-#memory {
-	color: #4db5bd;
+/* only shown from 85% usage */
+#memory,
+#disk {
+	color: #FF5C5C;
 }
 #cpu {
 	color: #EC8E7B;
 }
 #battery {
 	color: #A3BE8C;
+}
+#custom-sleep {
+	color: #7F8C98;
+}
+#custom-sleep.long {
+	color: #ECBE7B;
 }
 #custom-mail {
 	color: #FF717A;
@@ -54,9 +62,6 @@ window#waybar {
 #language {
 	font-family: monospace;
 	color: #b48ead;
-}
-#disk {
-	color: #8FA1B3;
 }
 #backlight {
 	color: #ECBE7B;
@@ -71,6 +76,7 @@ window#waybar {
 #memory,
 #cpu,
 #battery,
+#custom-sleep,
 #language,
 #disk {
 	padding: 0 4px;
